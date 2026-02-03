@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+
+<title>R AI</title>
+
+<style>
+*{
+    box-sizing:border-box;
+    margin:0;
+    padding:0;
+    font-family:system-ui;
+}
+
+body{
+    height:100vh;
+    display:flex;
+    flex-direction:column;
+    background:#0f0f0f;
+    color:white;
+}
+
+/* HEADER */
+
+header{
+    background:#1b1b1b;
+    padding:12px 18px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    font-weight:bold;
+    font-size:18px;
+}
+
+#topBtns button{
+    margin-left:6px;
+}
+
+/* CHAT */
+
+#chat{
+    flex:1;
+    overflow-y:auto;
+    padding:15px;
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+}
+
+/* bubbles */
+
+.msg{
+    padding:10px 14px;
+    border-radius:14px;
+    max-width:75%;
+    position:relative;
+}
+
+.user{
+    background:#2563eb;
+    align-self:flex-end;
+}
+
+.ai{
+    background:#2a2a2a;
+}
+
+.delete{
+    position:absolute;
+    top:-6px;
+    right:-6px;
+    background:red;
+    border:none;
+    color:white;
+    border-radius:50%;
+    font-size:10px;
+    width:16px;
+    height:16px;
+    cursor:pointer;
+}
+
+/* INPUT */
+
+#inputArea{
+    display:flex;
+    padding:10px;
+    background:#1b1b1b;
+}
+
+input{
+    flex:1;
+    padding:10px;
+    border:none;
+    border-radius:8px;
+}
+
+button{
+    margin-left:6px;
+    padding:10px;
+    border:none;
+    border-radius:8px;
+    cursor:pointer;
+}
+
+/* dark toggle */
+
+.light{
+    background:white;
+    color:black;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    🤖 R AI
+    <div id="topBtns">
+        <button onclick="toggleTheme()">🌙</button>
+        <button onclick="startVoice()">🎤</button>
+    </div>
+</header>
+
+<div id="chat"></div>
+
+<div id="inputArea">
+    <input id="input" placeholder="Schreib etwas..." />
+    <button onclick="send()">Senden</button>
+</div>
+
+<script>
+
+/* ======================
+   MEMORY (dauerhaft)
+====================== */
+
+let memory = JSON.parse(localStorage.getItem("raiMemory")) || {};
+
+function saveMemory(){
+    localStorage.setItem("raiMemory", JSON.stringify(memory));
+}
+
+/* ======================
+   CHAT UI
+====================== */
+
+const chat = document.getElementById("chat");
+const input = document.getElementById("input");
+
+function addMessage(text, cls){
+
+    const div = document.createElement("div");
+    div.className="msg "+cls;
+    div.textContent=text;
+
+    const del = document.createElement("button");
+    del.textContent="x";
+    del.className="delete";
+    del.onclick=()=>div.remove();
+
+    div.appendChild(del);
+
+    chat.appendChild(div);
+
+    chat.scrollTop = chat.scrollHeight;
+}
+
+function send(){
+    if(!input.value) return;
+
+    const text=input.value;
+    input.value="";
+
+    addMessage(text,"user");
+
+    const reply = think(text);
+
+    setTimeout(()=>{
+        addMessage(reply,"ai");
+        speak(reply);
+    },300);
+}
+
+input.addEventListener("keydown",e=>{
+    if(e.key==="Enter") send();
+});
+
+/* ======================
+   AI BRAIN
+====================== */
+
+function think(text){
+
+    let t=text.toLowerCase().trim();
+
+    if(t.startsWith("mein name ist")){
+        memory.name=t.replace("mein name ist","");
+        saveMemory();
+        return "Freut mich "+memory.name;
+    }
+
+    if(t.includes("wie heiße ich")){
+        return memory.name ? "Du heißt "+memory.name : "Weiß ich noch nicht.";
+    }
+
+    if(t.includes("witz")){
+        return "Warum können Programmierer nicht schwimmen? Weil sie nur C kennen 😂";
+    }
+
+    if(t.includes("zeit"))
+        return new Date().toLocaleTimeString();
+
+    if(t.includes("datum"))
+        return new Date().toLocaleDateString();
+
+    if(t.includes("zufall"))
+        return Math.floor(Math.random()*100);
+
+    /* zahlen wörter */
+
+    const map={"eins":1,"zwei":2,"drei":3,"vier":4,"fünf":5,"sechs":6,"sieben":7,"acht":8,"neun":9};
+
+    for(let w in map) t=t.replaceAll(w,map[w]);
+
+    t=t.replaceAll("plus","+")
+       .replaceAll("minus","-")
+       .replaceAll("mal","*")
+       .replaceAll("geteilt","/")
+       .replaceAll("durch","/");
+
+    try{
+        if(/[0-9+\-*/().]/.test(t)){
+            let r=eval(t);
+            if(!isNaN(r)) return "Ergebnis: "+r;
+        }
+    }catch{}
+
+    return "Erzähl mehr 😄";
+}
+
+/* ======================
+   VOICE
+====================== */
+
+function speak(text){
+    const u=new SpeechSynthesisUtterance(text);
+    speechSynthesis.speak(u);
+}
+
+function startVoice(){
+
+    const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+
+    const rec=new SpeechRecognition();
+    rec.lang="de-DE";
+
+    rec.onresult=(e)=>{
+        input.value=e.results[0][0].transcript;
+        send();
+    };
+
+    rec.start();
+}
+
+/* ======================
+   THEME
+====================== */
+
+function toggleTheme(){
+    document.body.classList.toggle("light");
+}
+
+</script>
+</body>
+</html>
